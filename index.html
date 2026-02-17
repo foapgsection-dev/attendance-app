@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>School Attendance System</title>
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: #eef2f5;
+  padding: 20px;
+}
+
+.box {
+  background: #fff;
+  padding: 20px;
+  max-width: 900px;
+  margin: auto;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+  margin-bottom: 20px;
+}
+
+.hidden { display: none; }
+
+input, select, button {
+  padding: 8px;
+  margin: 6px 0;
+}
+
+button {
+  cursor: pointer;
+  background: #007bff;
+  color: white;
+  border: none;
+  border-radius: 4px;
+}
+
+button:hover { background: #0056b3; }
+
+button.danger { background:#dc3545; }
+button.gray { background:#6c757d; }
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 15px;
+}
+
+th, td {
+  border: 1px solid #ccc;
+  padding: 8px;
+  text-align: center;
+}
+
+.header {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+}
+</style>
+</head>
+
+
+
+
+<body>
+
+<!-- LOGIN -->
+<div id="loginBox" class="box">
+  <h2><i class="fa fa-lock"></i> Login</h2>
+  <input id="uid" placeholder="User ID"><br>
+  <input id="pwd" type="password" placeholder="Password"><br>
+  <button onclick="login()">Login</button>
+</div>
+
+<!-- USER PANEL -->
+<div id="userPanel" class="box hidden">
+  <div class="header">
+    <h2><i class="fa fa-clipboard-check"></i> Attendance Panel</h2>
+    <button class="gray" onclick="logout()">
+      <i class="fa fa-sign-out-alt"></i> Logout
+    </button>
+  </div>
+
+  <label>Division</label><br>
+  <select id="division">
+    <option value="">Select</option>
+    <option>A</option>
+    <option>B</option>
+  </select><br>
+
+  <label>Course</label><br>
+  <select id="course">
+    <option value="">Select</option>
+    <option>VAC-221</option>
+<option>VGSCC-221</option>
+<option>AECO-211</option>
+<option>AGRO-222</option>
+<option>FMPE-224</option>
+<option>AGRO-222</option>
+<option>SSAC-221</option>
+<option>GPBR--221</option>
+<option>SECA-1</option>
+<option>SECA-2</option>
+<option>SECA-3</option>
+<option>SECA-4</option>
+<option>SECA-5</option>
+<option>SECA-6</option>
+
+  </select><br>
+
+  <button onclick="loadStudents()">Load Students</button>
+
+  <table id="table" class="hidden">
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Reg No</th>
+        <th>Name</th>
+        <th>Present</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+
+  <br>
+  <button onclick="submitAttendance()">Submit Attendance</button>
+  <button onclick="downloadCSV()">Download Excel</button>
+</div>
+
+<!-- ADMIN PANEL -->
+<div id="adminPanel" class="box hidden">
+  <h2><i class="fa fa-user-shield"></i> Admin Panel</h2>
+
+  <h3>Add Student</h3>
+  <input id="a_div" placeholder="Division">
+  <input id="a_course" placeholder="Course">
+  <input id="a_reg" placeholder="Reg No">
+  <input id="a_name" placeholder="Student Name"><br>
+  <button onclick="addStudent()">Add Student</button>
+
+  <hr>
+
+  <h3>Delete Student</h3>
+  <input id="d_reg" placeholder="Reg No"><br>
+  <button class="danger" onclick="deleteStudent()">Delete Student</button>
+</div>
+
+<script>
+/* ================= CONFIG ================= */
+const API_URL = "https://script.google.com/macros/s/AKfycbxM3c7j3EGAFwYjIq4QO_K9Fs_swPUP7ZmfglzXqWW756HfWPhwwkPSjB5dfest512I/exec";
+
+/* ================= LOGIN ================= */
+function login() {
+  fetch(`${API_URL}?action=login&id=${uid.value}&pass=${pwd.value}`)
+    .then(r => r.json())
+    .then(d => {
+      if (!d.success) return alert("Login failed");
+      loginBox.classList.add("hidden");
+      userPanel.classList.remove("hidden");
+      if (d.role === "admin") adminPanel.classList.remove("hidden");
+    });
+}
+
+/* ================= LOGOUT ================= */
+function logout() {
+  location.reload();
+}
+
+/* ================= LOAD STUDENTS ================= */
+let students = [];
+
+function loadStudents() {
+  fetch(`${API_URL}?action=students&division=${division.value}&course=${course.value}`)
+    .then(r => r.json())
+    .then(list => {
+      students = list;
+      const tbody = document.querySelector("#table tbody");
+      tbody.innerHTML = "";
+
+      if (!list.length) {
+        alert("No students found");
+        return;
+      }
+
+      list.forEach((s, i) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${i+1}</td>
+          <td>${s.regno}</td>
+          <td>${s.name}</td>
+          <td><input type="checkbox" checked></td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      table.classList.remove("hidden");
+    });
+}
+
+/* ================= SUBMIT ATTENDANCE ================= */
+function submitAttendance() {
+  const rows = document.querySelectorAll("#table tbody tr");
+  const data = [];
+
+  rows.forEach((r,i)=>{
+    data.push({
+      division: division.value,
+      course: course.value,
+      regno: students[i].regno,
+      name: students[i].name,
+      status: r.querySelector("input").checked ? "Present":"Absent",
+      date: new Date().toLocaleDateString()
+    });
+  });
+
+  fetch(`${API_URL}?action=attendance&data=${encodeURIComponent(JSON.stringify(data))}`)
+    .then(r=>r.json())
+    .then(()=>alert("Attendance saved"));
+}
+
+/* ================= CSV ================= */
+function downloadCSV() {
+  let csv = "RegNo,Name,Status\n";
+  document.querySelectorAll("#table tbody tr").forEach(r=>{
+    csv += `${r.children[1].innerText},${r.children[2].innerText},${r.children[3].querySelector("input").checked?"Present":"Absent"}\n`;
+  });
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([csv]));
+  a.download="attendance.csv";
+  a.click();
+}
+
+/* ================= ADMIN ================= */
+function addStudent() {
+  fetch(`${API_URL}?action=addStudent&division=${a_div.value}&course=${a_course.value}&regno=${a_reg.value}&name=${a_name.value}`)
+    .then(r=>r.json())
+    .then(()=>alert("Student added"));
+}
+
+function deleteStudent() {
+  fetch(`${API_URL}?action=deleteStudent&regno=${d_reg.value}`)
+    .then(r=>r.json())
+    .then(res=>alert(res.success?"Deleted":"Not found"));
+}
+
+
+</script>
+
+<!-- ================= ADSTERRA BANNER ================= -->
+<div style="margin:20px auto; text-align:center; max-width:320px;">
+  <script>
+    atOptions = {
+      'key' : '41c8973bdca26d936f5ff90172b5cfcc',
+      'format' : 'iframe',
+      'height' : 50,
+      'width' : 320,
+      'params' : {}
+    };
+  </script>
+  <script src="https://www.highperformanceformat.com/41c8973bdca26d936f5ff90172b5cfcc/invoke.js"></script>
+</div>
+<!-- ================================================ -->
+
+</body>
+</html>
